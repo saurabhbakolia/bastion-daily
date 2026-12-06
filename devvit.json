@@ -1,0 +1,7 @@
+{
+  "$schema": "https://developers.reddit.com/schema/config-file.v1.json",
+  "name": "bastion-daily",
+  "permissions": { "redis": true, "reddit": { "enable": true, "asUser": ["SUBMIT_COMMENT"] } },
+  "post": { "dir": "dist/client", "entrypoints": { "default": { "entry": "index.html", "inline": true, "height": "tall" } } },
+  "server": { "dir": "dist/server", "entry": "index.cjs" }
+}

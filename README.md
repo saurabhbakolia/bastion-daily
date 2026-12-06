@@ -1,0 +1,80 @@
+# Bastion Daily
+
+A single-screen isometric fortress game for Reddit, built with React, TypeScript, Tailwind CSS, and Devvit Web. All artwork is inline SVG/CSS; no external assets are needed.
+
+Players can open **Support & privacy** at the bottom of the game at any time, including when loading fails. It explains saved data and opens Reddit's message composer for a private problem report or data request to the hosting community's moderators. Players review and send the message themselves.
+
+## Support and player data
+
+The in-game notice describes the Reddit account IDs, published fortresses and timestamps, assignments, raid results, defense statistics, streaks, and post/comment receipts used to operate the game. Published layouts, author IDs, and defense statistics are visible to community players. Comment summaries are public and are posted only after the player chooses **Share to Comments**. The app has no advertising or third-party analytics integrations.
+
+On Reddit, daily records expire 14 days after their last write (reads of the daily challenge also rewrite the pool and assignment). Streaks have no automatic expiry. Browser drafts remain until app storage is cleared or its location changes. Local preview uses a player cookie and a file on the developer's computer; that file has no automatic expiry.
+
+Before hosting the game, arrange for the community moderators to monitor modmail and have a way to contact the developer. **Report a problem** and **Ask about my data** use the current Reddit community, not a hard-coded inbox; the message includes the game post link. If navigation fails, players can use the community's **Message the mods** action. Local preview directs testers to the developer running it.
+
+Moderators should review reports, reproduce bugs when possible, escalate safety concerns, coordinate fixes with the developer, and reply in the original private thread. For data requests, verify the requester through their Reddit account before accessing records. The developer should use that installation's data tools and the key map below to locate the account's records. For deletion, remove the account's fortress from shared daily pools and its assignments, raid ledgers, streak, and comment receipts; also remove associated assignments/raid ledgers that reference a deleted fortress. Requests require manual handling; the contact button does not automatically export or erase data. Explain any effect on rankings and duplicate-comment protection. Reddit comments and modmail are separate Reddit records: players manage their posted comments on Reddit. Do not request passwords or share player records publicly.
+
+## Run locally
+
+Requires Node 22.18+ and npm.
+
+```sh
+npm install
+npm run dev
+```
+
+Open <http://localhost:5173>. Vite serves both the UI and the API. Local players get an HttpOnly cookie identity; local data is persisted to the ignored `.bastion-local.json` file. Local mode is explicit and never used as a fallback for failed production Redis requests. Comment sharing becomes **Copy Summary** outside Reddit.
+
+```sh
+npm run check
+npm test
+npx playwright install chromium
+npm run test:ui # requires npm run dev in another terminal
+npm run build
+```
+
+The build produces `dist/client` and a CommonJS Devvit server at `dist/server/index.cjs`. `devvit.json` declares both entry points, Redis, and the user-comment permission. Use the Devvit CLI's playtest workflow with your Reddit app/subreddit to verify hosting and comments; nothing is published by the local build or tests.
+
+## Controls
+
+Open **How to Play** for a four-part illustrated guide: a numbered tour of the real game screen, building and testing, community raids and sharing, and every navigation control. On phones, the labeled button sits at the bottom beside **Support & privacy**. The guide works even if the game connection fails. To refresh the screenshots after UI changes, start the local dev server and run `node scripts/capture-how-to-play.mjs`; the capture script uses fixed example data without reading or changing player records.
+
+- **Build:** Select Wall (2 gold), Spike Trap (3), Archer (3), or Barricade (5), then click a tile. Click the same structure to remove it; replacing another structure refunds its cost. Keep/Spawn tiles are fixed. Over-budget edits and blocked spawn paths are rejected without changing the board.
+- **Undo / Restart:** Restore the last edit or the starter/published layout. Restart cancels a playing replay. It never deletes published data or recorded raids.
+- **Test Defense:** Play all three waves against the draft. **Simulate:** Play the selected wave. Practice outcomes do not update community statistics.
+- **Raid:** Attack the day's assigned community fortress. Completion is verified on the server and saved once per player, fortress, wave, and UTC date. Replays do not inflate statistics. Failed saves retain a Retry Save action.
+- **Publish Fortress:** Save one immutable defense to the daily community pool. Publishing the same layout again is idempotent; a different published layout must wait until tomorrow. Drafts remain editable for practice.
+- **Leaderboard:** Read today's real defender win rates. New defenses show no win rate until raided.
+- **Share to Comments:** After a verified community raid, post a server-generated summary as the signed-in Reddit user, in the current post. Repeated requests return the original receipt. No comments are sent automatically. Outside Reddit, Copy Summary uses the clipboard or a selectable text fallback.
+
+Streaks count consecutive UTC dates with a successful community raid. Repeated wins/losses on the same date cannot double-count or erase that day's earned streak. The initial training fortress fills an otherwise empty pool and is excluded from community rankings. Daily numbers are derived from UTC dates, not hard-coded; the banner shows real statistics rather than the reference image's sample 78%.
+
+## Layout and simulation
+
+- [Client](src/client): fixed-height responsive screen, vector sprites, editable isometric SVG board, replay controller, and dialogs. The sidebar becomes a compact mobile strip. Playback supports 1×/2×/4×, stop, and reduced-motion preferences.
+- [Shared](src/shared): public types, prices, three troop waves, runtime layout validation, deterministic BFS, and tick-based combat. Raiders/Tanks enter through alternating Spawn tiles. Walls block paths and archer line of sight; traps hurt; archers shoot along axes up to three cells; barricades delay movement for one tick. `win` means the attacker destroyed the Keep; `loss` means the defender held.
+- [Server](src/server): trusted Devvit request identity, route/error handling, Redis transactions, and a separate local-only persistent adapter.
+
+## API and Redis schema
+
+All routes return `{ ok, data?, error? }` with appropriate HTTP errors. Request identity comes from Devvit context, never a client-supplied player ID.
+
+| Endpoint | Payload / response |
+| --- | --- |
+| `GET /api/daily` | UTC `dateSeed`, `dailyNumber`, `buildBudget`, assigned `fortress`, `ownFortress`, player/streak/progress, comment capability |
+| `POST /api/submit-fortress` | `{ dateSeed, grid }` → fortress and remaining budget |
+| `POST /api/raid-result` | `{ dateSeed, fortressId, wave, result }` → verified result, defender stats, streak, completed waves |
+| `GET /api/leaderboard` | Today's top 20 community defenses |
+| `POST /api/share` | `{}` → comment receipt, generated from stored raid results |
+
+Keys are centralized in [store.ts](src/server/store.ts):
+
+| Key | Value |
+| --- | --- |
+| `bastion:v2:pool:DATE` | Daily fortress records, bounded to 500 submissions |
+| `bastion:v2:assignment:DATE:PLAYER` | Stable per-player random community assignment, excluding their own fortress |
+| `bastion:v2:raids:DATE:PLAYER:FORTRESS` | Verified result per wave; idempotency ledger |
+| `bastion:v2:streak:PLAYER` | Current/best winning streak and last successful UTC date |
+| `bastion:v2:share:POST:DATE:PLAYER` | Comment claim/receipt preventing repeated posts |
+
+The Devvit adapter uses WATCH/MULTI/EXEC with bounded retries. Daily records expire after 14 days; streaks persist. A comment claim is held if Reddit returns an ambiguous failure, preventing a potentially duplicated external post. Legacy prototype pool keys are not migrated automatically.
