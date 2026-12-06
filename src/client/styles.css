@@ -11,7 +11,7 @@ button:disabled { cursor: not-allowed; opacity: .45; }
 button:focus-visible, select:focus-visible, [role=button]:focus-visible { outline: 2px solid #a9ecaa; outline-offset: 3px; }
 button { touch-action: manipulation; }
 .viewport { width: 100vw; height: 100vh; height: 100dvh; overflow: hidden; padding: clamp(8px, 4vw, 46px); display: flex; justify-content: center; align-items: center; background: radial-gradient(ellipse at 50% 40%, #38414a30, #0c101755), repeating-linear-gradient(18deg, transparent 0 139px, #79828c12 140px 141px, transparent 142px 280px), repeating-linear-gradient(108deg, transparent 0 139px, #79828c12 140px 141px, transparent 142px 280px), #20262e; }
-.game-panel { width: 100%; max-width: 1160px; height: 100%; max-height: 870px; min-height: 0; position: relative; isolation: isolate; display: grid; grid-template-rows: 108px minmax(0, 1fr) 104px 44px 26px; border: 1px solid #58616b; border-radius: 17px; background: radial-gradient(ellipse at 44% 40%, #343d4480, transparent 55%), linear-gradient(135deg, #20262d, #151a20 60%, #212730); box-shadow: 0 18px 70px #0008, inset 0 5px 0 #a7adb528, inset 0 7px 0 #10151b; }
+.game-panel { width: 100%; max-width: 1160px; height: 100%; max-height: 870px; min-height: 0; position: relative; isolation: isolate; display: grid; grid-template-rows: 108px minmax(0, 1fr) 120px 44px 26px; border: 1px solid #58616b; border-radius: 17px; background: radial-gradient(ellipse at 44% 40%, #343d4480, transparent 55%), linear-gradient(135deg, #20262d, #151a20 60%, #212730); box-shadow: 0 18px 70px #0008, inset 0 5px 0 #a7adb528, inset 0 7px 0 #10151b; }
 .game-header { display: grid; grid-template-columns: 1fr 1fr 1fr; position: relative; align-items: start; padding: 15px 24px 0; z-index: 2; }
 .daily-cluster { display: flex; align-items: start; gap: 11px; }
 .small-crest { flex: none; width: 49px; height: 66px; display: grid; place-items: center; margin-top: -18px; font-size: 25px; color: #e6dfc4; clip-path: polygon(0 0, 100% 0, 96% 75%, 50% 100%, 4% 75%); background: linear-gradient(100deg, #8d9ba8, #243446 11%, #6b8194 50%, #354659 89%, #a5adb5); filter: drop-shadow(0 3px 3px #000); text-shadow: 0 2px 3px #000; }
@@ -68,7 +68,7 @@ button { touch-action: manipulation; }
 
 .build-bar { min-width: 0; display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 0 23px; position: relative; background: linear-gradient(180deg, transparent 20%, #46515f 21%, #1c242f 25%, #303945 100%); border-top: 1px solid #525e6b; box-shadow: 0 -3px 8px #0c101a50; }
 .build-section { align-self: end; position: relative; padding-bottom: 6px; }
-.bar-heading { position: absolute; left: 3px; top: -25px; right: 0; display: flex; justify-content: space-between; align-items: center; font-size: 14px; color: #c8c9c5; font-weight: bold; text-shadow: 0 2px #10151b; }
+.bar-heading { display: flex; justify-content: space-between; align-items: center; gap: 8px; min-height: 18px; margin: 0 3px 4px; line-height: 18px; font-size: 14px; color: #c8c9c5; font-weight: bold; text-shadow: 0 2px #10151b; }
 .bar-heading small { font-size: 8px; color: #8b969d; letter-spacing: .05em; font-weight: normal; }
 .build-items { display: flex; gap: 10px; }
 .build-card { width: clamp(61px, 8.5vw, 92px); height: 87px; display: flex; flex-direction: column; justify-content: end; align-items: center; padding: 0 4px 7px; position: relative; border: 2px solid #65717e; border-radius: 12px; color: #e6e9e4; background: linear-gradient(125deg, #596979, #3b4859 55%, #283644); box-shadow: 0 2px 0 #0a0f16, inset 0 0 0 2px #202b37, 0 0 0 2px #1c252f; transition: transform 150ms, border-color 150ms, box-shadow 150ms; }
@@ -147,7 +147,7 @@ button { touch-action: manipulation; }
 
 @media (max-width: 760px) {
   .viewport { padding: 12px; }
-  .game-panel { grid-template-rows: 94px minmax(0,1fr) 94px 44px 26px; border-radius: 12px; }
+  .game-panel { grid-template-rows: 94px minmax(0,1fr) 104px 44px 26px; border-radius: 12px; }
   .game-header { padding: 12px 14px 0; }
   .small-crest { width: 34px; height: 48px; font-size: 20px; margin-top: -14px; }
   .daily-cluster { gap: 6px; }
@@ -178,7 +178,7 @@ button { touch-action: manipulation; }
   .build-card { width: 66px; height: 74px; border-radius: 9px; }
   .build-card svg { height: 48px; }
   .build-card>span { font-size: 9px; }
-  .bar-heading { top: -22px; font-size: 12px; }
+  .bar-heading { font-size: 12px; }
   .bar-heading small { display: none; }
   .action-buttons { gap: 8px; }
   .test-button { font-size: 11px; padding: 0 9px; }
@@ -223,7 +223,7 @@ button { touch-action: manipulation; }
   .build-card svg { height: 43px; padding: 3px 1px 0; }
   .build-card>span { font-size: 8px; }
   .build-card small { font-size: 9px; padding: 0 4px; }
-  .bar-heading { top: -18px; font-size: 11px; }
+  .bar-heading { font-size: 11px; min-height: 15px; line-height: 15px; margin-bottom: 2px; }
   .action-buttons { flex-direction: column; gap: 7px; margin-top: 5px; }
   .action-buttons button { width: 100%; height: 32px; border-radius: 6px; font-size: 10px; padding: 0 6px; }
   .game-footer { margin: 0 8px; gap: 4px; }
@@ -235,7 +235,7 @@ button { touch-action: manipulation; }
 }
 @media (max-height: 540px) and (min-width: 541px) {
   .viewport { padding: 7px 16px; }
-  .game-panel { grid-template-rows: 64px minmax(0,1fr) 72px 33px 22px; }
+  .game-panel { grid-template-rows: 64px minmax(0,1fr) 84px 33px 22px; }
   .game-header { padding-top: 7px; }
   .title-lockup { margin-top: -12px; }
   .title-lockup h1 { font-size: 30px; }
@@ -254,7 +254,7 @@ button { touch-action: manipulation; }
   .utility-controls { display: flex; }
   .build-card { height: 58px; width: 63px; }
   .build-card svg { height: 35px; }
-  .bar-heading { top: -18px; font-size: 10px; }
+  .bar-heading { font-size: 10px; min-height: 14px; line-height: 14px; margin-bottom: 2px; }
   .action-buttons { margin-top: 10px; }
   .action-buttons button { height: 38px; }
 }
