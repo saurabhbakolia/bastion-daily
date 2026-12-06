@@ -1,7 +1,41 @@
 {
   "$schema": "https://developers.reddit.com/schema/config-file.v1.json",
   "name": "bastion-daily",
-  "permissions": { "redis": true, "reddit": { "enable": true, "asUser": ["SUBMIT_COMMENT"] } },
-  "post": { "dir": "dist/client", "entrypoints": { "default": { "entry": "index.html", "inline": true, "height": "tall" } } },
-  "server": { "dir": "dist/server", "entry": "index.cjs" }
+  "permissions": {
+    "redis": true,
+    "reddit": {
+      "enable": true,
+      "asUser": [
+        "SUBMIT_COMMENT"
+      ]
+    }
+  },
+  "post": {
+    "dir": "dist/client",
+    "entrypoints": {
+      "default": {
+        "entry": "index.html",
+        "inline": true,
+        "height": "tall"
+      }
+    }
+  },
+  "server": {
+    "dir": "dist/server",
+    "entry": "index.cjs"
+  },
+  "dev": {
+    "subreddit": "bastion_daily_dev"
+  },
+  "menu": {
+    "items": [
+      {
+        "label": "Create Bastion Daily game post",
+        "description": "Create a playable Bastion Daily post in this community.",
+        "location": "subreddit",
+        "forUserType": "moderator",
+        "endpoint": "/internal/menu/create-game-post"
+      }
+    ]
+  }
 }

@@ -27,6 +27,7 @@
     "@types/react": "latest",
     "@types/react-dom": "latest",
     "autoprefixer": "latest",
+    "devvit": "^0.15.6",
     "esbuild": "^0.28.2",
     "postcss": "latest",
     "tailwindcss": "^3.4.17",

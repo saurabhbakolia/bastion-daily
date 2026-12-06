@@ -37,6 +37,10 @@ The build produces `dist/client` and a CommonJS Devvit server at `dist/server/in
 
 ## Controls
 
+### Create a playable Reddit post
+
+After building, uploading, and installing the app with Devvit playtest, open your test subreddit as a moderator. In the community's **…** menu, choose **Create Bastion Daily game post**. The app creates an Interactive Post using the default game entrypoint and opens it. Refresh the subreddit after installing an update if the action is missing. The server checks moderator membership before creating a post. The ordinary Reddit **Create Post** button creates a regular post, not this game experience.
+
 Open **How to Play** for a four-part illustrated guide: a numbered tour of the real game screen, building and testing, community raids and sharing, and every navigation control. On phones, the labeled button sits at the bottom beside **Support & privacy**. The guide works even if the game connection fails. To refresh the screenshots after UI changes, start the local dev server and run `node scripts/capture-how-to-play.mjs`; the capture script uses fixed example data without reading or changing player records.
 
 - **Build:** Select Wall (2 gold), Spike Trap (3), Archer (3), or Barricade (5), then click a tile. Click the same structure to remove it; replacing another structure refunds its cost. Keep/Spawn tiles are fixed. Over-budget edits and blocked spawn paths are rejected without changing the board.
