@@ -8,12 +8,14 @@ import { BuildIcon } from "./Sprites";
 import { useReplay } from "./useReplay";
 import { SupportPrivacy } from "./SupportPrivacy";
 import { HowToPlay } from "./HowToPlay";
+import { Account } from "./Account";
+import { getStandaloneClient, standaloneMode } from "./standaloneAuth";
 
 type Mode = "build" | "raid";
 const BUILD_ITEMS = [Cell.Wall, Cell.SpikeTrap, Cell.Archer, Cell.Barricade] as const;
 const label = (cell: Cell) => cell === Cell.SpikeTrap ? "Spike Trap" : cell;
 type Outcome = { result: RaidResult; mode: Mode; wave: number; saved: boolean };
-type Panel = "help" | "leaderboard" | "summary" | "support" | null;
+type Panel = "help" | "leaderboard" | "summary" | "support" | "account" | null;
 
 export function App() {
   const [daily, setDaily] = useState<DailyChallenge>();
@@ -36,6 +38,9 @@ export function App() {
   const [rankingLoading, setRankingLoading] = useState(false);
   const [shared, setShared] = useState(false);
   const [unsavedRaid, setUnsavedRaid] = useState<Outcome>();
+  const [accountRecovery, setAccountRecovery] = useState(false);
+  const sessionPlayer = useRef<string | null | undefined>(undefined);
+  const sessionEpoch = useRef(0);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const lock = replay.playing || busy;
   const budget = daily?.buildBudget ?? DAILY_BUILD_BUDGET;
@@ -47,6 +52,29 @@ export function App() {
   const defense = mode === "build" ? daily?.ownFortress : daily?.fortress;
   const rate = defense?.raids ? `${Math.round(defense.wins / defense.raids * 100)}%` : mode === "build" && testCount ? `${Math.round(Object.values(tests).filter(result => result === "loss").length / testCount * 100)}%` : "—";
   const rateCaption = mode === "build" && !defense?.raids && testCount ? "Practice win rate" : "Defense Win Rate";
+
+  useEffect(() => {
+    if (!standaloneMode) return;
+    let cancelled = false;
+    let unsubscribe: (() => void) | undefined;
+    getStandaloneClient().then(client => {
+      if (cancelled) return;
+      const {data} = client.auth.onAuthStateChange((event, session) => {
+        if (event === "PASSWORD_RECOVERY") { setAccountRecovery(true); setPanel("account"); }
+        const player = session?.user.id ?? null;
+        if (sessionPlayer.current !== undefined && player !== sessionPlayer.current) {
+          sessionEpoch.current++;
+          replay.cancel(); setDaily(undefined); setDraft(createStarterGrid()); setHistory([]);
+          setMode("build"); setWave(0); setTests({}); setOutcome(undefined);
+          setUnsavedRaid(undefined); setShared(false); setBusy(false); setNotice("");
+          setReload(value => value + 1);
+        }
+        sessionPlayer.current = player;
+      });
+      unsubscribe = () => data.subscription.unsubscribe();
+    }).catch(() => { /* The daily loader and account panel expose retryable errors. */ });
+    return () => { cancelled = true; unsubscribe?.(); };
+  }, [reload, replay.cancel]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -98,13 +126,15 @@ export function App() {
 
   const saveRaid = async (finished: Outcome) => {
     if (!daily?.fortress) return;
+    const epoch = sessionEpoch.current;
     setBusy(true);
     try {
       const saved = await api<RaidResultResponse>("raid-result", { fortressId: daily.fortress.id, result: finished.result, wave: finished.wave, dateSeed: daily.dateSeed });
+      if (epoch !== sessionEpoch.current) return;
       setDaily(current => current && ({ ...current, streak: saved.streak, completedWaves: saved.completedWaves, fortress: current.fortress && { ...current.fortress, raids: saved.defender.raids, wins: saved.defender.wins } }));
       setOutcome({ ...finished, saved: true }); setUnsavedRaid(undefined); setNotice("Raid verified and saved. Replays won't count twice.");
-    } catch (error) { setUnsavedRaid(finished); setNotice(`Result not saved: ${(error as Error).message}`); }
-    finally { setBusy(false); }
+    } catch (error) { if (epoch !== sessionEpoch.current) return; setUnsavedRaid(finished); setNotice(`Result not saved: ${(error as Error).message}`); }
+    finally { if (epoch === sessionEpoch.current) setBusy(false); }
   };
 
   const simulate = (testAll = false) => {
@@ -124,7 +154,7 @@ export function App() {
         const finished: Outcome = { result: simulation.result, mode: runMode, wave: index, saved: false };
         setOutcome(finished);
         if (runMode === "raid" && daily?.playerId) void saveRaid(finished);
-        else setNotice(runMode === "build" ? "Practice complete. Publish your fortress for community raids." : "Practice complete. Sign in to save your raid.");
+        else setNotice(runMode === "build" ? (daily?.practice ? "Practice complete. Change your layout and try again!" : "Practice complete. Publish your fortress for community raids.") : "Practice complete. Sign in to save your raid.");
       });
     };
     runWave(testAll ? 0 : wave);
@@ -132,13 +162,15 @@ export function App() {
 
   const publish = async () => {
     if (!daily || lock || validation) return;
+    const epoch = sessionEpoch.current;
     setBusy(true);
     try {
       const data = await api<SubmitFortressResponse>("submit-fortress", { grid: draft, dateSeed: daily.dateSeed });
+      if (epoch !== sessionEpoch.current) return;
       setDaily(current => current && ({ ...current, ownFortress: data.fortress }));
       setNotice("Fortress published! Other players can now be assigned your defense.");
-    } catch (error) { setNotice((error as Error).message); }
-    finally { setBusy(false); }
+    } catch (error) { if (epoch !== sessionEpoch.current) return; setNotice((error as Error).message); }
+    finally { if (epoch === sessionEpoch.current) setBusy(false); }
   };
 
   const openLeaderboard = async () => {
@@ -172,22 +204,23 @@ export function App() {
 
     <div className="game-body">
       <section className="battlefield" aria-label="Fortress editor and replay">
-        <div className="board-toolbar"><div className="mode-switch" aria-label="Game mode">{(["build", "raid"] as Mode[]).map(value => <button key={value} aria-pressed={mode === value} className={mode === value ? "active" : ""} disabled={lock || Boolean(unsavedRaid) || (value === "raid" && !daily?.fortress)} onClick={() => switchMode(value)}>{value === "build" ? "▦ Build" : "⚔ Raid"}</button>)}</div><div className="gold-budget">◉ <b>{budget-spent}</b><span> / {budget} gold</span></div><span className="streak">♨ {daily?.streak.current ?? 0} day streak</span></div>
+        <div className="board-toolbar"><div className="mode-switch" aria-label="Game mode">{(["build", "raid"] as Mode[]).map(value => <button title={value === "raid" && daily?.practice ? "Community raids are available in the Reddit game" : undefined} key={value} aria-pressed={mode === value} className={mode === value ? "active" : ""} disabled={lock || Boolean(unsavedRaid) || (value === "raid" && !daily?.fortress)} onClick={() => switchMode(value)}>{value === "build" ? "▦ Build" : "⚔ Raid"}</button>)}</div><div className="gold-budget">◉ <b>{budget-spent}</b><span> / {budget} gold</span></div><span className="streak">♨ {daily?.streak.current ?? 0} day streak</span>{standaloneMode && <button className="account-button" disabled={lock || Boolean(unsavedRaid)} onClick={() => setPanel("account")}>{daily?.playerId ? "Account" : "Sign in"}</button>}</div>
         <GameRenderer grid={grid} frame={replay.frame} editable={mode === "build" && !lock && Boolean(daily)} onCellClick={place} />
-        <div className="replay-tools"><label>Wave <select aria-label="Select wave" value={wave} disabled={lock || Boolean(unsavedRaid)} onChange={event => { clearReplay(); setWave(Number(event.target.value)); }}><option value="0">1 · Orclings</option><option value="1">2 · Giant</option><option value="2">3 · Siege party</option></select></label><label>Speed <select aria-label="Replay speed" value={speed} onChange={event => setSpeed(Number(event.target.value))}><option value="1">1×</option><option value="2">2×</option><option value="4">4×</option></select></label><span>{replay.frame ? `Keep ${replay.frame.keepHealth}% · Tick ${replay.frame.tick}` : mode === "raid" ? `Defender: ${daily?.fortress?.author ?? "None"}` : "Click a tile to build or remove"}</span>{replay.playing && <button onClick={() => { clearReplay(); setNotice("Replay stopped. No result recorded."); }}>■ Stop</button>}</div>
+        <div className="replay-tools"><label>Wave <select aria-label="Select wave" value={wave} disabled={lock || Boolean(unsavedRaid)} onChange={event => { clearReplay(); setWave(Number(event.target.value)); }}><option value="0">1 · Orclings</option><option value="1">2 · Giant</option><option value="2">3 · Siege party</option></select></label><label>Speed <select aria-label="Replay speed" value={speed} onChange={event => setSpeed(Number(event.target.value))}><option value="1">1×</option><option value="2">2×</option><option value="4">4×</option></select></label><span>{replay.frame ? `Keep ${replay.frame.keepHealth}% · Tick ${replay.frame.tick}` : mode === "raid" ? `Defender: ${daily?.fortress?.authorName ?? daily?.fortress?.author ?? "None"}` : "Click a tile to build or remove"}</span>{replay.playing && <button onClick={() => { clearReplay(); setNotice("Replay stopped. No result recorded."); }}>■ Stop</button>}</div>
       </section>
       <aside className="side-rail"><section className="challengers"><h2>Today's<br />Challengers</h2><p><span>⚔</span> Orclings <b>×12</b></p><p><span>◈</span> Giants <b>×2</b></p><p><span>♟</span> Troops <b>×2</b></p></section><section className="utility-controls"><button className="help-button" onClick={() => setPanel("help")}>How to Play <span>?</span></button><button className="metal-button restart" onClick={restart} disabled={busy || Boolean(unsavedRaid)}>↻ <span>Restart</span></button><div className="utility-pair"><button className="metal-button" onClick={undo} disabled={lock || mode !== "build" || !history.length}>↶ <small>Undo</small></button><button className="metal-button" onClick={() => void openLeaderboard()}>▥ <small>Leaderboard</small></button></div></section></aside>
     </div>
 
     <section className="build-bar" aria-label="Build and action bar"><div className="build-section"><div className="bar-heading"><span>Build Bar</span><small>{mode === "build" ? "SELECT A DEFENSE" : "COMMUNITY RAID"}</small></div><div className="build-items">{BUILD_ITEMS.map(item => <button className={`build-card ${selected === item && mode === "build" ? "selected" : ""}`} key={item} aria-pressed={selected === item && mode === "build"} disabled={lock || Boolean(unsavedRaid)} onClick={() => { if (mode !== "build") switchMode("build"); setSelected(item); }}><BuildIcon type={item} /><span>{label(item)}</span><small><i>◉</i> {CELL_COST[item]}</small></button>)}</div></div><div className="action-buttons"><button className="metal-button test-button" disabled={lock || !daily || Boolean(unsavedRaid)} onClick={() => simulate(true)}>TEST DEFENSE</button><button className="simulate-button" disabled={lock || !daily || Boolean(unsavedRaid) || (mode === "raid" && !daily.fortress)} onClick={() => simulate()}>{replay.playing ? "SIMULATING…" : "SIMULATE"}<span aria-hidden="true">✦</span></button></div></section>
 
-    <footer className="game-footer"><div className="result-summary" aria-live="polite"><b>{outcomeLabel}</b><span>{rateCaption}: {rate} {daily?.local ? "· Local preview" : ""}</span></div><div className="footer-actions"><button disabled={lock || !daily?.playerId || Boolean(daily?.ownFortress) || Boolean(validation)} onClick={() => void publish()}>{daily?.ownFortress ? "✓ Published" : "Publish Fortress"}</button><button disabled={!outcome || lock || shared || Boolean(unsavedRaid)} onClick={() => void share()}>{shared ? "✓ Shared" : daily?.canComment && outcome?.mode === "raid" && outcome.saved ? "Share to Comments" : "Copy Summary"}</button></div></footer>
-    <div className="status-line"><div className="status-message" role="status">{loadError ? <><span>{loadError}</span><button onClick={() => setReload(value => value+1)}>Retry connection</button></> : !daily ? "Loading today's fortress…" : <><span>{notice || "Select a defense, then click a tile. Spawn and Keep are fixed."}</span>{unsavedRaid && <button disabled={busy} onClick={() => void saveRaid(unsavedRaid)}>Retry save</button>}</>}</div><button className="mobile-help-button" onClick={() => setPanel("help")}>How to Play</button><button className="support-button" onClick={() => setPanel("support")}>Support &amp; privacy</button></div>
+    <footer className="game-footer"><div className="result-summary" aria-live="polite"><b>{outcomeLabel}</b><span>{rateCaption}: {rate} {daily?.practice ? "· Browser practice" : daily?.standalone ? daily.playerId ? `· ${daily.playerName}` : "· Guest" : daily?.local ? "· Local preview" : ""}</span></div><div className="footer-actions"><button title={daily?.practice ? "Publish fortresses in the Reddit game" : undefined} disabled={lock || !daily || (!daily.playerId && !standaloneMode) || Boolean(daily?.ownFortress) || Boolean(validation)} onClick={() => { if (standaloneMode && !daily?.playerId) setPanel("account"); else void publish(); }}>{daily?.ownFortress ? "✓ Published" : standaloneMode && !daily?.playerId ? "Sign in to publish" : "Publish Fortress"}</button><button disabled={!outcome || lock || shared || Boolean(unsavedRaid)} onClick={() => void share()}>{shared ? "✓ Shared" : daily?.canComment && outcome?.mode === "raid" && outcome.saved ? "Share to Comments" : "Copy Summary"}</button></div></footer>
+    <div className="status-line"><div className="status-message" role="status">{loadError ? <><span>{loadError}</span><button onClick={() => setReload(value => value+1)}>Retry connection</button></> : !daily ? "Loading today's fortress…" : <><span>{notice || (daily.practice ? "Browser practice: build and test. Community play is on Reddit." : "Select a defense, then click a tile. Spawn and Keep are fixed.")}</span>{unsavedRaid && <button disabled={busy} onClick={() => void saveRaid(unsavedRaid)}>Retry save</button>}</>}</div><button className="mobile-help-button" onClick={() => setPanel("help")}>How to Play</button><button className="support-button" onClick={() => setPanel("support")}>Support &amp; privacy</button></div>
 
-    <dialog ref={dialogRef} className={`game-dialog ${panel === "help" ? "guide-dialog" : ""}`} aria-labelledby="dialog-title" onCancel={() => setPanel(null)} onClose={() => setPanel(null)} onClick={event => { if (event.target === event.currentTarget) setPanel(null); }}><div className="dialog-heading"><h2 id="dialog-title">{panel === "support" ? "Support & privacy" : panel === "help" ? "How to Play" : panel === "leaderboard" ? "Daily Leaderboard" : "Your Summary"}</h2><button aria-label="Close dialog" onClick={() => setPanel(null)}>×</button></div>
-      {panel === "help" && <HowToPlay budget={budget} onClose={() => setPanel(null)} />}
-      {panel === "leaderboard" && <div className="leaderboard-content">{rankingLoading ? <p>Loading defenses…</p> : rankingError ? <><p>{rankingError}</p><button className="metal-button" onClick={() => void openLeaderboard()}>Retry</button></> : !rankings.length ? <p>No community fortresses yet. Publish yours to start the leaderboard.</p> : <ol>{rankings.map(entry => <li key={entry.fortressId}><span>{entry.author}</span><b>{entry.raids ? `${Math.round(entry.winRate*100)}%` : "—"}</b><small>{entry.wins}/{entry.raids} defenses</small></li>)}</ol>}</div>}
+    <dialog ref={dialogRef} className={`game-dialog ${panel === "help" ? "guide-dialog" : ""}`} aria-labelledby="dialog-title" onCancel={() => setPanel(null)} onClose={() => setPanel(null)} onClick={event => { if (event.target === event.currentTarget) setPanel(null); }}><div className="dialog-heading"><h2 id="dialog-title">{panel === "account" ? "Your account" : panel === "support" ? "Support & privacy" : panel === "help" ? "How to Play" : panel === "leaderboard" ? "Daily Leaderboard" : "Your Summary"}</h2><button aria-label="Close dialog" onClick={() => setPanel(null)}>×</button></div>
+      {panel === "help" && <HowToPlay standalone={standaloneMode} practice={daily?.practice} budget={budget} onClose={() => setPanel(null)} />}
+      {panel === "leaderboard" && <div className="leaderboard-content">{rankingLoading ? <p>Loading defenses…</p> : rankingError ? <><p>{rankingError}</p><button className="metal-button" onClick={() => void openLeaderboard()}>Retry</button></> : !rankings.length ? <p>{daily?.practice ? "Community rankings are available in the Reddit game. Browser practice does not upload scores or fortresses." : "No community fortresses yet. Publish yours to start the leaderboard."}</p> : <ol>{rankings.map(entry => <li key={entry.fortressId}><span>{entry.author}</span><b>{entry.raids ? `${Math.round(entry.winRate*100)}%` : "—"}</b><small>{entry.wins}/{entry.raids} defenses</small></li>)}</ol>}</div>}
       {panel === "support" && <SupportPrivacy />}
+      {panel === "account" && <Account recovery={accountRecovery} onRecovered={() => setAccountRecovery(false)} onPrivacy={() => setPanel("support")} />}
       {panel === "summary" && <textarea aria-label="Share summary" value={summary} readOnly onFocus={event => event.target.select()} rows={6} />}
     </dialog>
   </div></main>;

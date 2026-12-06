@@ -9,23 +9,29 @@
     "preview": "vite preview",
     "check": "tsc --noEmit && tsc --noEmit -p src/client/tsconfig.json",
     "test": "vitest run --config vitest.config.ts",
-    "test:ui": "playwright test"
+    "test:ui": "playwright test",
+    "build:vercel": "VITE_STANDALONE_MODE=true npm run build",
+    "build:practice": "VITE_PRACTICE_MODE=true npm run build",
+    "test:standalone:serve": "esbuild tests/helpers/standalone-server.ts --bundle --platform=node --format=esm --packages=external --outfile=node_modules/.cache/bastion-standalone.mjs && BASTION_TEST_SERVER=1 node node_modules/.cache/bastion-standalone.mjs"
   },
   "dependencies": {
     "@devvit/public-api": "latest",
     "@devvit/redis": "^0.15.6",
     "@devvit/web": "^0.15.6",
+    "@supabase/supabase-js": "^2.120.0",
     "@vitejs/plugin-react": "latest",
     "express": "^5.3.0",
     "react": "latest",
     "react-dom": "latest"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.1",
     "@playwright/test": "^1.65.1",
     "@types/express": "^5.0.6",
     "@types/node": "^26.6.11",
     "@types/react": "latest",
     "@types/react-dom": "latest",
+    "@vercel/node": "^36.0.0",
     "autoprefixer": "latest",
     "devvit": "^0.15.6",
     "esbuild": "^0.28.2",

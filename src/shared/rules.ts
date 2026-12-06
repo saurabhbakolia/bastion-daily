@@ -1,4 +1,4 @@
-import { FortressCell as Cell, FORTRESS_SIZE, TroopUnit, type FortressGrid, type Point, type TroopPlacement } from "./types";
+import { FortressCell as Cell, FORTRESS_SIZE, TroopUnit, type FortressGrid, type Point, type TroopPlacement } from "./types.js";
 
 export const DAILY_BUILD_BUDGET = 24;
 export const CELL_COST: Record<Cell, number> = { Empty: 0, Wall: 2, SpikeTrap: 3, Turret: 3, Archer: 3, Barricade: 5, Spawn: 0, Keep: 0 };

@@ -6,7 +6,7 @@ import { FortressCell as Cell } from "../shared/types";
 
 const pages = ["Start here", "Build & test", "Raid & share", "All controls"];
 
-export function HowToPlay({ budget, onClose }: { budget: number; onClose: () => void }) {
+export function HowToPlay({ budget, onClose, practice, standalone }: { budget: number; onClose: () => void; practice?: boolean; standalone?: boolean }) {
   const [step, setStep] = useState(0);
   const content = useRef<HTMLElement>(null);
   const changeStep = (next: number) => {
@@ -18,6 +18,7 @@ export function HowToPlay({ budget, onClose }: { budget: number; onClose: () => 
   };
 
   return <div className="how-to-play">
+    {practice && <p className="guide-tip">You are in browser practice. Build, test all three waves, and copy your results here. Publishing, community raids, rankings, and streaks are available in the Reddit game.</p>}
     <nav className="guide-nav" aria-label="How to Play sections">
       {pages.map((title, index) => <button key={title} aria-pressed={index === step} onClick={() => changeStep(index)}>{index + 1}. {title}</button>)}
     </nav>
@@ -61,12 +62,12 @@ export function HowToPlay({ budget, onClose }: { budget: number; onClose: () => 
           <li>Choose <b>Raid</b> to see your assigned opponent. If the community pool is quiet, you may face the training fortress.</li>
           <li>Choose a <b>Wave</b>, then press <b>Simulate</b>. The army attacks automatically; you watch rather than steer the troops. You cannot edit someone else's fortress.</li>
           <li><b>Raid victory</b> means you broke through their Keep. <b>Raid repelled</b> means their defense stopped you. Try all three waves!</li>
-          <li>After a saved raid, choose <b>Share to Comments</b> to post your verified summary as your Reddit account. In preview or practice, <b>Copy Summary</b> lets you copy the result yourself.</li>
+          <li>{standalone ? <>After a raid, choose <b>Copy Summary</b> to copy your result and share it wherever you like. Nothing is posted automatically.</> : <>After a saved raid, choose <b>Share to Comments</b> to post your verified summary as your Reddit account. Outside Reddit, <b>Copy Summary</b> lets you copy the result yourself.</>}</li>
         </ol>
         <h4>Come back tomorrow</h4>
         <p>Each new day lets you publish a new fortress and face a new daily assignment. A successful community raid earns a streak day. Win on consecutive days to keep it growing; repeated wins today do not add extra days.</p>
         <p>Days reset at midnight UTC (5:30 AM in India). The daily number identifies the day. The Waves counter shows completed practice waves in Build mode and saved raid waves in Raid mode.</p>
-        <p className="guide-tip">Sign in to Reddit to publish, save raids, and share comments. Practice does not change community scores. Replaying the same raid wave does not count twice.</p>
+        <p className="guide-tip">{standalone ? "Open Account and sign in to publish fortresses, save raids, and keep your streak across devices. Use Copy Summary to share results yourself." : "Sign in to Reddit to publish, save raids, and share comments."} Practice does not change community scores. Replaying the same raid wave does not count twice.</p>
       </>}
       {step === 3 && <>
         <h3>Every button, explained</h3>
@@ -82,7 +83,8 @@ export function HowToPlay({ budget, onClose }: { budget: number; onClose: () => 
           <dt>Publish Fortress / Published</dt><dd>Save one fixed layout each day. Published means today's layout is already saved.</dd>
           <dt>Share to Comments / Copy Summary</dt><dd>Share a saved raid publicly when you choose, or copy a result to paste yourself. If copying is unavailable, a selectable summary appears.</dd>
           <dt>Retry connection / Retry save</dt><dd>Try again after a connection or save problem. Save your pending raid before starting another one.</dd>
-          <dt>Support & privacy</dt><dd>Learn about saved data, report a problem, or ask about your data through the hosting community's moderators.</dd>
+          <dt>Support & privacy</dt><dd>{standalone ? "Learn about saved data and send a private bug, safety, or data request to the app operator." : "Learn about saved data, report a problem, or ask about your data through the hosting community's moderators."}</dd>
+          {standalone && <><dt>Account / Sign in</dt><dd>Create an email/password account, sign in, recover or change your password, or sign out. Guests can practice; saved community progress belongs to your account.</dd></>}
           <dt>Close · ×</dt><dd>Return to the game. You can also press Escape or tap outside the guide.</dd>
         </dl>
         <p className="guide-tip">A faded button is waiting for something: finish the replay, sign in, save a pending result, or fix an invalid layout. Read the message at the bottom for clues.</p>

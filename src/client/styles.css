@@ -135,6 +135,17 @@ button { touch-action: manipulation; }
 .guide-controls dd { margin: 3px 0 0; }
 .guide-tip { padding: 12px 15px; background: #364638; border-left: 3px solid #e6c979; border-radius: 4px; }
 .guide-pagination { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 22px; padding-top: 14px; border-top: 1px solid #64706466; font-size: 12px; }
+.account-button { border: 1px solid #859a79; border-radius: 5px; color: #e8f0df; background: #293a32; padding: 4px 9px; font-size: 10px; white-space: nowrap; }
+.account-content { font-size: 13px; line-height: 1.6; }
+.account-content p { margin: 14px 0; overflow-wrap: anywhere; }
+.account-actions { display: flex; flex-wrap: wrap; gap: 7px; margin: 15px 0; }
+.account-content button { border: 1px solid #859a79; border-radius: 6px; color: #e8f0df; background: #293a32; padding: 8px 11px; }
+.account-actions button[aria-pressed=true] { background: #e6c979; color: #172219; }
+.account-content form { display: grid; gap: 14px; margin: 16px 0; }
+.account-content label { display: grid; gap: 5px; }
+.account-content input { width: 100%; min-width: 0; font: inherit; padding: 10px; border: 1px solid #71836c; border-radius: 6px; background: #111c23; color: #f1f3ea; }
+.account-content input:focus-visible { outline: 2px solid #a9ecaa; outline-offset: 2px; }
+.account-content .privacy-link { background: transparent; text-decoration: underline; }
 
 @media (max-width: 760px) {
   .status-line .mobile-help-button { display: block; flex: none; }

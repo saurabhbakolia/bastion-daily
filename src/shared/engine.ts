@@ -1,4 +1,4 @@
-import { FortressCell, FORTRESS_SIZE, TroopUnit, type Direction, type FortressGrid, type GameState, type Point, type RaidEvent, type RaidFrame, type RaidSimulation, type TroopFrame, type TroopPlacement } from "./types";
+import { FortressCell, FORTRESS_SIZE, TroopUnit, type Direction, type FortressGrid, type GameState, type Point, type RaidEvent, type RaidFrame, type RaidSimulation, type TroopFrame, type TroopPlacement } from "./types.js";
 
 export const BOARD_SIZE = 8;
 

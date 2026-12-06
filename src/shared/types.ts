@@ -73,6 +73,7 @@ export interface ApiResponse<T> { ok: boolean; data?: T; error?: string; }
 export interface CommunityFortress {
   id: string;
   author: string;
+  authorName?: string;
   grid: FortressGrid;
   submittedAt: string;
   raids: number;
@@ -90,6 +91,9 @@ export interface DailyChallenge {
   completedWaves: number[];
   canComment: boolean;
   local: boolean;
+  practice?: boolean;
+  standalone?: boolean;
+  playerName?: string;
 }
 
 export interface RaidResultRequest { fortressId: string; result: RaidResult; wave: number; dateSeed: string; }

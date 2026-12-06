@@ -1,7 +1,11 @@
 import { context, navigateTo } from "@devvit/web/client";
+import { browserPractice } from "./api";
+import { standaloneMode } from "./standaloneAuth";
+import { StandaloneSupport } from "./StandaloneSupport";
 import type { MouseEvent } from "react";
 
 export function SupportPrivacy() {
+  if (standaloneMode) return <StandaloneSupport />;
   const subreddit = context?.subredditName;
   const postUrl = context?.postId ? `https://www.reddit.com/comments/${context.postId.replace(/^t3_/, "")}/` : undefined;
   const contactUrl = (dataRequest: boolean) => {
@@ -35,6 +39,7 @@ export function SupportPrivacy() {
     </> : <p>In this preview, contact the developer running the preview. When playing on Reddit, open this panel inside the game to message the hosting community's moderators, or use “Message the mods” on that community and mention Bastion Daily.</p>}
 
     <h3>Your game data</h3>
+    {browserPractice && <p><b>Browser practice:</b> Only your draft fortress is saved in this browser. Simulations run on your device. This mode sends no game API requests, uploads no results, and stores no Reddit account data. Clear this site’s browser storage to remove your drafts. The Reddit data details below apply when playing on Reddit.</p>}
     <p><b>What is stored:</b> Your Reddit account ID, published fortress layout and publication time, daily opponent assignment, completed waves and results, defense statistics, current and best streak, and last successful play date. Sharing also stores the game post ID and a comment receipt to prevent duplicate comments.</p>
     <p><b>Why:</b> To save your progress, match community defenses, show rankings, count streaks, verify results, and avoid counting raids or posting comments twice. This game has no advertising or third-party analytics integrations and does not ask for your password or email.</p>
     <p><b>What others see:</b> Published fortresses, their author account IDs, and defense statistics are visible to other players in this community. Your personal raid progress and streak are returned to you. “Share to Comments” posts a result summary publicly as your Reddit account only when you choose it; Reddit controls that comment, and you can delete it on Reddit.</p>

@@ -16,6 +16,30 @@ Moderators should review reports, reproduce bugs when possible, escalate safety 
 
 ## Run locally
 
+### Full standalone mode on Vercel
+
+`npm run build:vercel` enables standalone accounts and the Vercel `/api/*` function. Supabase Auth handles email/password sign-in, confirmation, password changes, and recovery. Visitors can practice; signed-in players can publish one daily defense, raid other players, save progress and streaks across devices, and use the community leaderboard. Copy Summary is the standalone sharing action. Standalone and Reddit communities/data are separate. The standard `npm run build` remains the Reddit build, and a Reddit context always uses the Reddit API transport.
+
+To connect the live backend:
+
+1. Create/select a Supabase project. Apply [the migration](supabase/migrations/202612060001_standalone.sql) in its SQL Editor or through Supabase migrations.
+2. Keep Email authentication enabled. Set the Auth Site URL to `https://bastion-daily-peach.vercel.app/` and add that exact URL to allowed redirect URLs for confirmation/recovery. Add any other deployed origins you actually use. Configure custom SMTP for public signup and recovery emails; Supabase’s default sender is limited to authorized organization addresses.
+3. Deploy the shared game backend as Supabase Edge Function `bastion-game`. Run `node scripts/package-edge-function.mjs` to package the entrypoint and shared modules, then deploy the generated files through Supabase MCP. The function verifies player tokens itself and allows guest reads. Its service-role key comes from Supabase’s built-in environment and never leaves the function. Add the three Vercel settings from [.env.example](.env.example): `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, and `SUPABASE_EDGE_URL` (the project URL followed by `/functions/v1/bastion-game`). The Vercel API acts as a same-origin gateway. `/api/config` returns only public settings. For optional direct Vercel hosting, omit the edge URL and configure the server-only service key instead.
+4. Deploy the current source with `vercel.json`. Its build command is `npm run build:vercel`, its static output is `dist/client`, and `api/[...path].ts` hosts the API. Apply the second migration to schedule daily cleanup inside Supabase with pg_cron. The optional direct Vercel backend also supports a separately configured `/api/cleanup` route protected by `CRON_SECRET`.
+5. Test with two real confirmed accounts: publish as one, raid as the other, reload, and inspect the leaderboard. Check password recovery through the actual email link. No fallback to fake scores or browser practice occurs when the standalone backend is unavailable.
+
+The private `bastion_state` table uses row-level security without browser access. Only the server key can read/write it. PostgreSQL `bastion_commit` compares every read version and commits all updates under transaction locks, including initially absent keys. The shared combat engine verifies raid results on the server. Daily records expire after 14 days from their last write; streaks persist. Generated Builder aliases are public; account emails are not returned by gameplay APIs.
+
+**Operator support:** Monitor `bastion_reports` in Supabase for bug, safety, and data requests. Reports are authenticated, private, and limited to one per account/category/UTC day. Review them, contact the account owner through an appropriate private channel using their verified Auth account when needed, and resolve/remove requests once handled. Access/deletion requests require manual operator handling, including both game records and Supabase Auth; the report form does not automatically erase records. Avoid deleting another player's records or shared pools. When deleting a player's fortress, remove its dependent assignments/raid ledgers too. No email is sent automatically by the report endpoint.
+
+**Standalone verification:** `npm test` runs the PostgreSQL migration, access control, persistence, expiry, identity, support, and concurrent-raid checks using PGlite. For browser integration tests, build with `npm run build:vercel`, then run `npm run test:standalone:serve` in one terminal and `STANDALONE_TEST=true PLAYWRIGHT_BASE_URL=http://127.0.0.1:4180 npx playwright test tests/standalone.spec.ts` in another. This local harness uses real PostgreSQL and simulated Supabase Auth; it sends no emails and cannot replace the live Supabase email/auth checks.
+
+### Optional browser-only practice
+
+`npm run build:practice` produces the old backend-free practice mode. Serve `dist/client` with a static server, then use `PRACTICE_TEST=true PLAYWRIGHT_BASE_URL=http://127.0.0.1:4174 npx playwright test tests/practice.spec.ts` to verify it. Browser practice saves only drafts on the device and never calls the game API. Publishing, raids, rankings, and streaks require standalone or Reddit hosting.
+
+### Local Reddit preview
+
 Requires Node 22.18+ and npm.
 
 ```sh

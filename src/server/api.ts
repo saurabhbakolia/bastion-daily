@@ -1,10 +1,10 @@
-import { simulateRaid } from "../shared/engine";
-import { createStarterGrid, DAILY_BUILD_BUDGET, dailyNumber, dateSeed, gridCost, validateFortress, WAVES } from "../shared/rules";
-import type { CommunityFortress, DailyChallenge, DefenderStats, FortressRanking, PlayerStreak, RaidResultRequest, RaidResultResponse, ShareResponse, SubmitFortressRequest, SubmitFortressResponse } from "../shared/types";
-import { KEYS, type Store } from "./store";
+import { simulateRaid } from "../shared/engine.js";
+import { createStarterGrid, DAILY_BUILD_BUDGET, dailyNumber, dateSeed, gridCost, validateFortress, WAVES } from "../shared/rules.js";
+import type { CommunityFortress, DailyChallenge, DefenderStats, FortressRanking, PlayerStreak, RaidResultRequest, RaidResultResponse, ShareResponse, SubmitFortressRequest, SubmitFortressResponse } from "../shared/types.js";
+import { KEYS, type Store } from "./store.js";
 
 export class ApiError extends Error { constructor(public status: number, message: string) { super(message); } }
-export interface Session { playerId: string | null; postId?: string; local?: boolean; comment?: (text: string) => Promise<string>; }
+export interface Session { playerId: string | null; playerName?: string; standalone?: boolean; postId?: string; local?: boolean; comment?: (text: string) => Promise<string>; }
 type Progress = Record<string, "win" | "loss">;
 const emptyStreak = (playerId: string): PlayerStreak => ({ playerId, current: 0, best: 0 });
 const stats = (fortress: CommunityFortress): DefenderStats => ({ fortressId: fortress.id, raids: fortress.raids, wins: fortress.wins, winRate: fortress.raids ? fortress.wins / fortress.raids : 0 });
@@ -16,7 +16,7 @@ export function createApi(store: Store, session: Session, now = new Date()) {
   const yesterday = dateSeed(new Date(now.getTime() - 86_400_000));
   const activeStreak = (value: PlayerStreak): PlayerStreak => ({ ...value, current: value.lastDateSeed === today || value.lastDateSeed === yesterday ? value.current : 0 });
   const player = session.playerId;
-  const requirePlayer = () => { if (!player) throw new ApiError(401, "Sign in to Reddit to save or share."); return player; };
+  const requirePlayer = () => { if (!player) throw new ApiError(401, session.standalone ? "Sign in to publish fortresses and save raids." : "Sign in to Reddit to save or share."); return player; };
   const requireToday = (body: Record<string, unknown>) => { if (body.dateSeed !== today) throw new ApiError(409, "A new daily puzzle is available. Reload to play it."); };
   const initialFortress = (): CommunityFortress => ({ id: `${today}:training`, author: "BastionDaily", grid: createStarterGrid(), submittedAt: `${today}T00:00:00.000Z`, raids: 0, wins: 0 });
 
@@ -25,14 +25,15 @@ export function createApi(store: Store, session: Session, now = new Date()) {
       const assignmentKey = KEYS.assignment(today, player ?? "guest");
       const fortress = await store.atomic([poolKey, assignmentKey], values => {
         const pool = (values[poolKey] as CommunityFortress[] | undefined) ?? [initialFortress()];
-        const eligible = pool.filter(item => item.author !== player);
+        const community = pool.filter(item => item.author !== player && !item.id.endsWith(":training"));
+        const eligible = community.length ? community : pool.filter(item => item.author !== player);
         const assigned = eligible.find(item => item.id === values[assignmentKey]) ?? eligible[hash(`${today}:${player ?? "guest"}`) % eligible.length] ?? null;
         return { value: assigned, writes: { [poolKey]: pool, [assignmentKey]: assigned?.id ?? null } };
       });
       const pool = await store.read<CommunityFortress[]>(poolKey, []);
       const streak = activeStreak(player ? await store.read(KEYS.streak(player), emptyStreak(player)) : emptyStreak(""));
       const progress = player && fortress ? await store.read<Progress>(KEYS.progress(today, player, fortress.id), {}) : {};
-      return { dateSeed: today, dailyNumber: dailyNumber(today), buildBudget: DAILY_BUILD_BUDGET, fortress, ownFortress: pool.find(item => item.author === player) ?? null, playerId: player, streak, completedWaves: Object.keys(progress).map(Number), canComment: Boolean(session.comment && session.postId && player), local: Boolean(session.local) };
+      return { dateSeed: today, dailyNumber: dailyNumber(today), buildBudget: DAILY_BUILD_BUDGET, fortress, ownFortress: pool.find(item => item.author === player) ?? null, playerId: player, streak, completedWaves: Object.keys(progress).map(Number), canComment: Boolean(session.comment && session.postId && player), local: Boolean(session.local), ...(session.standalone ? { standalone: true, playerName: session.playerName } : {}) };
     },
 
     async submit(input: unknown): Promise<SubmitFortressResponse> {
@@ -48,7 +49,7 @@ export function createApi(store: Store, session: Session, now = new Date()) {
           return { value: { fortress: existing, remainingBudget: DAILY_BUILD_BUDGET - gridCost(existing.grid) }, writes: {} };
         }
         if (pool.length >= 500) throw new ApiError(409, "Today's fortress pool is full.");
-        const fortress: CommunityFortress = { id: `${today}:${author}`, author, grid: request.grid, submittedAt: now.toISOString(), raids: 0, wins: 0 };
+        const fortress: CommunityFortress = { id: `${today}:${author}`, author, ...(session.playerName ? { authorName: session.playerName } : {}), grid: request.grid, submittedAt: now.toISOString(), raids: 0, wins: 0 };
         return { value: { fortress, remainingBudget: DAILY_BUILD_BUDGET - gridCost(request.grid) }, writes: { [poolKey]: [...pool, fortress] } };
       });
     },
@@ -81,7 +82,7 @@ export function createApi(store: Store, session: Session, now = new Date()) {
 
     async leaderboard(): Promise<FortressRanking[]> {
       const pool = await store.read<CommunityFortress[]>(poolKey, []);
-      return pool.filter(item => !item.id.endsWith(":training")).map(item => ({ ...stats(item), author: item.author }))
+      return pool.filter(item => !item.id.endsWith(":training")).map(item => ({ ...stats(item), author: item.authorName ?? item.author }))
         .sort((a, b) => b.winRate - a.winRate || b.raids - a.raids || a.author.localeCompare(b.author)).slice(0, 20);
     },
 

@@ -1,5 +1,5 @@
-import { ApiError, createApi, type Session } from "./api";
-import type { Store } from "./store";
+import { ApiError, createApi, type Session } from "./api.js";
+import type { Store } from "./store.js";
 
 export async function handleApiRequest(request: Request, store: Store, session: Session, now?: Date): Promise<Response> {
   const api = createApi(store, session, now);
